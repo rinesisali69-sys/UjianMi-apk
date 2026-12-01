@@ -1,0 +1,49 @@
+name: Build APK Madrasah v1.1
+
+on:
+  workflow_dispatch:
+    inputs:
+      alamat:
+        description: "Alamat web ujian, contoh: https://nama.netlify.app"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ALAMAT: ${{ inputs.alamat }}
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Ambil sumber proyek dari web ujian
+        run: |
+          BASE="${ALAMAT%/}"
+          curl -fsSL "$BASE/apk-src.zip" -o src.zip
+          unzip -q src.zip -d proyek
+          sed -i "s|GANTI_ALAMAT|$BASE/|" proyek/app/src/main/res/values/alamat.xml
+          grep -q "android.permission.CAMERA" proyek/app/src/main/AndroidManifest.xml || { echo "GAGAL: apk-src.zip di situs masih versi lama (tanpa izin kamera)."; exit 1; }
+          sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">Ujian Madrasah</string>|' proyek/app/src/main/res/values/config.xml
+
+      - name: Build APK
+        working-directory: proyek
+        run: gradle assembleDebug --no-daemon
+
+      - name: Terbitkan APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp proyek/app/build/outputs/apk/debug/app-debug.apk ujian-madrasah.apk
+          gh release create "apk-${{ github.run_number }}" ujian-madrasah.apk \
+            --repo "${{ github.repository }}" \
+            --title "APK Ujian Madrasah v1.1 nomor ${{ github.run_number }}" \
+            --notes "Unduh ujian-madrasah.apk lalu pasang di HP."
