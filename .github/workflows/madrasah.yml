@@ -43,7 +43,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp proyek/app/build/outputs/apk/debug/app-debug.apk ujian-madrasah.apk
-          gh release create "madrasah-apk-${{ github.run_number }}" ujian-madrasah.apk \
+          gh release create "ujian-apk-${{ github.run_number }}" ujian-madrasah.apk \
             --repo "${{ github.repository }}" \
             --title "APK Ujian Madrasah v1.1 nomor ${{ github.run_number }}" \
             --notes "Unduh ujian-madrasah.apk lalu pasang di HP."
