@@ -1,11 +1,12 @@
-name: Build APK Madrasah v1.1
+name: Build APK Madrasah v1.2
 
 on:
   workflow_dispatch:
     inputs:
       alamat:
-        description: "Alamat web ujian, contoh: https://nama.netlify.app"
-        required: true
+        description: "Alamat web ujian"
+        required: false
+        default: "https://ujian2026-madrasah.netlify.app/"
 
 permissions:
   contents: write
@@ -16,6 +17,8 @@ jobs:
     env:
       ALAMAT: ${{ inputs.alamat }}
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,16 +26,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.9'
 
-      - name: Ambil sumber proyek dari web ujian
+      - name: Ambil sumber proyek dari repo
         run: |
-          BASE="${ALAMAT%/}"
-          curl -fsSL "$BASE/apk-src.zip" -o src.zip
-          unzip -q src.zip -d proyek
-          sed -i "s|GANTI_ALAMAT|$BASE/|" proyek/app/src/main/res/values/alamat.xml
-          grep -q "android.permission.CAMERA" proyek/app/src/main/AndroidManifest.xml || { echo "GAGAL: apk-src.zip di situs masih versi lama (tanpa izin kamera)."; exit 1; }
-          sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">Ujian Madrasah</string>|' proyek/app/src/main/res/values/config.xml
+          BASE="${ALAMAT%/}/"
+          test -f apk-src.zip || { echo "GAGAL: apk-src.zip belum ada di repo"; exit 1; }
+          unzip -q apk-src.zip -d proyek
+          sed -i "s|GANTI_ALAMAT|$BASE|" proyek/app/src/main/res/values/alamat.xml
+          grep -q "android.permission.CAMERA" proyek/app/src/main/AndroidManifest.xml || { echo "GAGAL: apk-src.zip tidak memuat izin kamera"; exit 1; }
+          grep -q 'versionName "1.2"' proyek/app/build.gradle || { echo "GAGAL: apk-src.zip bukan versi 1.2"; exit 1; }
+          cat proyek/app/src/main/res/values/alamat.xml
 
       - name: Build APK
         working-directory: proyek
@@ -45,5 +49,5 @@ jobs:
           cp proyek/app/build/outputs/apk/debug/app-debug.apk ujian-madrasah.apk
           gh release create "ujian-apk-${{ github.run_number }}" ujian-madrasah.apk \
             --repo "${{ github.repository }}" \
-            --title "APK Ujian Madrasah v1.1 nomor ${{ github.run_number }}" \
+            --title "APK Ujian Madrasah v1.2 nomor ${{ github.run_number }}" \
             --notes "Unduh ujian-madrasah.apk lalu pasang di HP."
